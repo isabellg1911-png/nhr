@@ -78,6 +78,12 @@
   nav button.on { color: var(--brand); font-weight: 700; }
   .tab { display: none; } .tab.on { display: block; }
   .scroll { overflow-x: auto; }
+  #login { position: fixed; inset: 0; background: rgba(15,35,43,.85); z-index: 20; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #login[hidden] { display: none; }
+  #login form { background: #fff; border-radius: 16px; padding: 22px; width: 100%; max-width: 340px; }
+  #login h2 { margin: 0 0 6px; color: var(--brand); font-size: 1.1rem; }
+  #login p { margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
+  #login .btn { width: 100%; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -215,6 +221,16 @@
   </section>
 </main>
 
+<div id="login" hidden>
+  <form id="formLogin">
+    <h2>🔒 Clave de acceso</h2>
+    <p>Solo se pide una vez en este dispositivo.</p>
+    <input id="inputClave" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Escribe la clave" required>
+    <div class="error" id="errorLogin" hidden></div>
+    <button class="btn" type="submit" id="btnLogin">Entrar</button>
+  </form>
+</div>
+
 <nav>
   <button type="button" class="on" data-tab="viajes"><span class="i">🛣️</span>Viajes</button>
   <button type="button" data-tab="pagos"><span class="i">💵</span>Pagos</button>
@@ -266,12 +282,33 @@ function estadoDe(v) {
 }
 
 // ---------- Sincronización con Google Sheets ----------
-function pedirClave() {
-  const c = prompt('Escribe la clave de acceso de la app:');
-  if (c === null) return false;
-  localStorage.setItem(K_CLAVE, c.trim());
-  return true;
+// La clave se guarda en el dispositivo; se ignoran mayúsculas y espacios (el teclado del celular los agrega solo).
+const normalizarClave = c => String(c || '').toLowerCase().replace(/\s+/g, '');
+function clave() { return normalizarClave(localStorage.getItem(K_CLAVE)); }
+
+function pedirClave(incorrecta) {
+  $('login').hidden = false;
+  $('errorLogin').textContent = incorrecta ? 'Clave incorrecta, intenta de nuevo.' : '';
+  $('errorLogin').hidden = !incorrecta;
+  setTimeout(() => $('inputClave').focus(), 50);
 }
+$('formLogin').addEventListener('submit', async e => {
+  e.preventDefault();
+  const c = normalizarClave($('inputClave').value);
+  if (!c) return;
+  $('btnLogin').disabled = true; $('btnLogin').textContent = 'Revisando…';
+  try {
+    const d = await fetch(APPS_SCRIPT_URL + '?clave=' + encodeURIComponent(c)).then(r => r.json());
+    if (d.error === 'clave') { pedirClave(true); return; }
+    localStorage.setItem(K_CLAVE, c);
+    $('login').hidden = true; $('inputClave').value = '';
+    cargar();
+  } catch (err) {
+    $('errorLogin').textContent = 'Sin conexión. Revisa el internet e intenta de nuevo.'; $('errorLogin').hidden = false;
+  } finally {
+    $('btnLogin').disabled = false; $('btnLogin').textContent = 'Entrar';
+  }
+});
 
 let enviando = false;
 async function subirPendientes() {
@@ -281,10 +318,10 @@ async function subirPendientes() {
     while (cola.length) {
       const r = await fetch(APPS_SCRIPT_URL, {
         method: 'POST',
-        body: JSON.stringify(Object.assign({}, cola[0], { clave: localStorage.getItem(K_CLAVE) || '' }))
+        body: JSON.stringify(Object.assign({}, cola[0], { clave: clave() }))
       });
       const d = await r.json();
-      if (d.error === 'clave') { if (pedirClave()) continue; throw new Error('falta la clave'); }
+      if (d.error === 'clave') { pedirClave(!!clave()); throw new Error('falta la clave'); }
       if (!d.ok) throw new Error(d.error || 'respuesta inválida');
       cola.shift();
       localStorage.setItem(K_COLA, JSON.stringify(cola));
@@ -314,9 +351,9 @@ async function cargar() {
 
   if (!(await subirPendientes())) return; // no bajar datos encima de cambios sin subir
   try {
-    const r = await fetch(APPS_SCRIPT_URL + '?clave=' + encodeURIComponent(localStorage.getItem(K_CLAVE) || ''));
+    const r = await fetch(APPS_SCRIPT_URL + '?clave=' + encodeURIComponent(clave()));
     const d = await r.json();
-    if (d.error === 'clave') { if (pedirClave()) return cargar(); aviso('Necesitas la clave para ver los datos.'); return; }
+    if (d.error === 'clave') { pedirClave(!!clave()); return; }
     if (d.error) throw new Error(d.error);
     viajes = (d.viajes || []).map(limpiarFecha);
     gastos = (d.gastos || []).map(limpiarFecha);
@@ -673,6 +710,7 @@ $('btnActualizar').onclick = cargar;
 
 // ---------- Inicio ----------
 limpiarViaje(); limpiarGasto(); fp.fecha.value = hoy();
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); // que el celular no borre los datos guardados
 cargar();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
