@@ -32,15 +32,16 @@
   .btn.sec { background: #E3EAED; color: var(--ink); }
   .btn.sm { padding: 6px 10px; font-size: .8rem; font-weight: 500; }
   .btn.del { background: #F6E3DF; color: var(--bad); }
+  .btn:disabled { opacity: .5; cursor: default; }
   .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
-  @media (min-width: 600px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+  @media (min-width: 600px) { .stats { grid-template-columns: repeat(3, 1fr); } }
   .stat { background: var(--card); border-radius: 12px; padding: 12px; }
   .stat .k { font-size: .75rem; color: var(--muted); }
   .stat .v { font-size: 1.15rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .stat.big { grid-column: 1 / -1; background: var(--brand); color: #fff; }
   .stat.big .k { color: rgba(255,255,255,.75); }
   .stat.big .v { font-size: 1.7rem; }
-  .pos { color: var(--ok); } .neg { color: var(--bad); }
+  .pos { color: var(--ok); } .neg { color: var(--bad); } .warn { color: var(--warn); }
   .stat.big .v.neg { color: #FFB4A6; }
   .item { border-top: 1px solid var(--line); padding: 10px 0; display: flex; justify-content: space-between; gap: 10px; }
   .item:first-of-type { border-top: 0; }
@@ -48,9 +49,11 @@
   .item .s { font-size: .82rem; color: var(--muted); margin-top: 2px; }
   .item .r { text-align: right; white-space: nowrap; }
   .item .acts { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
-  .tag { display: inline-block; font-size: .72rem; padding: 2px 8px; border-radius: 999px; cursor: pointer; border: 0; font-weight: 600; }
+  .tag { display: inline-block; font-size: .72rem; padding: 2px 8px; border-radius: 999px; border: 0; font-weight: 600; font-family: inherit; }
+  button.tag { cursor: pointer; }
   .tag.Pagado { background: #E1F2E7; color: var(--ok); }
   .tag.Pendiente { background: #FCEFD9; color: var(--warn); }
+  .tag.Abono { background: #E3EEF7; color: #2A5D8A; }
   table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
   th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; }
   th:first-child, td:first-child { text-align: left; }
@@ -63,6 +66,12 @@
   .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .82rem; cursor: pointer; }
   .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
   .empty { color: var(--muted); font-size: .9rem; padding: 6px 0; }
+  .check { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; cursor: pointer; }
+  .check input { width: 20px; height: 20px; flex: none; }
+  .check .info { flex: 1; }
+  .check.on { border-color: var(--brand-2); background: #F0F7F9; }
+  .total-pago { display: flex; justify-content: space-between; font-weight: 700; padding: 8px 2px; }
+  .error { color: var(--bad); font-size: .85rem; margin-top: 8px; }
   nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
   nav button { flex: 1; border: 0; background: none; padding: 10px 0 12px; font: inherit; font-size: .78rem; color: var(--muted); cursor: pointer; }
   nav button .i { display: block; font-size: 1.3rem; }
@@ -86,12 +95,11 @@
       <h2 id="tituloViaje">Registrar viaje</h2>
       <div class="grid">
         <div><label>Fecha</label><input type="date" name="fecha" required></div>
-        <div><label>Valor cobrado ($)</label><input type="number" name="valor" min="0" step="any" inputmode="decimal" required></div>
+        <div><label>Valor del viaje ($)</label><input type="number" name="valor" min="0" step="any" inputmode="decimal" required></div>
         <div class="full"><label>Destino o descripción del viaje</label><input name="destino" placeholder="Ej: Girardot, o Trasteo familia Pérez" required></div>
-        <div><label>Cliente</label><input name="cliente" list="listaClientes" placeholder="Quién pagó"></div>
-        <div><label>Kilómetros (opcional)</label><input type="number" name="km" min="0" step="any" inputmode="decimal"></div>
-        <div><label>Estado del pago</label>
-          <select name="estado"><option>Pagado</option><option>Pendiente</option></select>
+        <div><label>Cliente</label><input name="cliente" list="listaClientes" placeholder="Quién debe pagar"></div>
+        <div id="campoPagoInicial"><label>¿Ya te pagaron?</label>
+          <select name="pagoInicial"><option value="no">No, queda pendiente</option><option value="si">Sí, me pagaron hoy</option></select>
         </div>
         <div class="full"><label>Notas</label><textarea name="notas"></textarea></div>
       </div>
@@ -106,10 +114,36 @@
       <h2>Viajes registrados</h2>
       <div class="chips" id="filtroViajes">
         <button type="button" class="chip on" data-f="Todos">Todos</button>
-        <button type="button" class="chip" data-f="Pendiente">Pendientes de pago</button>
+        <button type="button" class="chip" data-f="Debe">Por cobrar</button>
         <button type="button" class="chip" data-f="Pagado">Pagados</button>
       </div>
       <div id="listaViajes"></div>
+    </div>
+  </section>
+
+  <!-- ============ PAGOS ============ -->
+  <section class="tab" id="tab-pagos">
+    <form class="card" id="formPago">
+      <h2>Registrar pago recibido</h2>
+      <div class="grid">
+        <div><label>Fecha del pago</label><input type="date" name="fecha" required></div>
+        <div><label>Cliente</label><select name="cliente" id="selClientePago"></select></div>
+      </div>
+      <label style="margin-top:12px">¿Qué viajes te pagaron? (marca uno o varios)</label>
+      <div id="listaPendientes"></div>
+      <div class="total-pago"><span>Saldo de los viajes marcados</span><span id="saldoMarcado">$ 0</span></div>
+      <div class="grid">
+        <div><label>Monto recibido ($)</label><input type="number" name="monto" id="montoPago" min="0" step="any" inputmode="decimal" required></div>
+        <div><label>Notas</label><input name="notas" placeholder="Ej: transferencia, efectivo…"></div>
+      </div>
+      <p class="empty" style="margin:6px 0 0">Si te pagan menos del saldo, queda como <b>abono</b> y el resto sigue pendiente.</p>
+      <div class="error" id="errorPago" hidden></div>
+      <div class="btns"><button class="btn" type="submit" id="btnGuardarPago">Guardar pago</button></div>
+    </form>
+
+    <div class="card">
+      <h2>Pagos recibidos</h2>
+      <div id="listaPagos"></div>
     </div>
   </section>
 
@@ -159,6 +193,11 @@
     <div class="stats" id="stats"></div>
 
     <div class="card">
+      <h2>Por cobrar por cliente</h2>
+      <div class="scroll"><table id="tablaCobrar"></table></div>
+    </div>
+
+    <div class="card">
       <h2>Por mes</h2>
       <div class="scroll"><table id="tablaMes"></table></div>
     </div>
@@ -178,14 +217,14 @@
 
 <nav>
   <button type="button" class="on" data-tab="viajes"><span class="i">🛣️</span>Viajes</button>
+  <button type="button" data-tab="pagos"><span class="i">💵</span>Pagos</button>
   <button type="button" data-tab="gastos"><span class="i">⛽</span>Gastos</button>
   <button type="button" data-tab="resumen"><span class="i">📊</span>Resumen</button>
 </nav>
 
 <script>
 // ================== CONFIGURACIÓN ==================
-// Pega aquí la URL de tu Apps Script (termina en /exec).
-// Mientras no la pegues, la app funciona en "modo prueba" guardando solo en este dispositivo.
+// URL de tu Apps Script (termina en /exec).
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby6cjnrB9-ukRDLjjSTv6aAsLJ9ITlc4PjAVVWTy7WE29dW2FyU8PzZ3OeDK33KB4mR/exec';
 
 const CATEGORIAS = ['Combustible', 'Peajes', 'Mantenimiento', 'Llantas', 'Lavado', 'Parqueadero',
@@ -195,9 +234,10 @@ const CATEGORIAS = ['Combustible', 'Peajes', 'Mantenimiento', 'Llantas', 'Lavado
 const CONFIGURADO = APPS_SCRIPT_URL.indexOf('https://') === 0;
 const K_DATOS = 'carro-datos', K_COLA = 'carro-cola', K_CLAVE = 'carro-clave';
 
-let viajes = [], gastos = [];
+let viajes = [], gastos = [], pagos = [];
 let cola = leerJSON(K_COLA, []);
 let editViaje = null, editGasto = null, filtroViaje = 'Todos';
+let marcados = new Set();
 
 const $ = id => document.getElementById(id);
 const fmt = n => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n || 0);
@@ -211,7 +251,19 @@ function mesBonito(ym) { const [y, m] = ym.split('-'); return `${MESES[+m - 1]} 
 function leerJSON(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
 
 function aviso(txt) { $('aviso').textContent = txt || ''; $('aviso').hidden = !txt; }
-function guardarLocal() { localStorage.setItem(K_DATOS, JSON.stringify({ viajes, gastos })); }
+function guardarLocal() { localStorage.setItem(K_DATOS, JSON.stringify({ viajes, gastos, pagos })); }
+
+// ---------- Cálculo de pagos ----------
+function pagadoDe(v) {
+  return pagos.filter(p => p.viajeId === v.id).reduce((s, p) => s + num(p.monto), 0);
+}
+function saldoDe(v) { return Math.max(0, num(v.valor) - pagadoDe(v)); }
+function estadoDe(v) {
+  const p = pagadoDe(v);
+  if (p >= num(v.valor) && num(v.valor) > 0) return 'Pagado';
+  if (num(v.valor) === 0) return 'Pagado';
+  return p > 0 ? 'Abono' : 'Pendiente';
+}
 
 // ---------- Sincronización con Google Sheets ----------
 function pedirClave() {
@@ -247,25 +299,6 @@ async function subirPendientes() {
   }
 }
 
-async function cargar() {
-  const local = leerJSON(K_DATOS, null);
-  if (local) { viajes = local.viajes || []; gastos = local.gastos || []; }
-  render();
-  if (!CONFIGURADO) { aviso('Modo prueba: los datos se guardan solo en este dispositivo. Pega la URL de tu Apps Script en index.html para guardarlos en Google Sheets.'); return; }
-
-  if (!(await subirPendientes())) return; // no bajar datos encima de cambios sin subir
-  try {
-    const r = await fetch(APPS_SCRIPT_URL + '?clave=' + encodeURIComponent(localStorage.getItem(K_CLAVE) || ''));
-    const d = await r.json();
-    if (d.error === 'clave') { if (pedirClave()) return cargar(); aviso('Necesitas la clave para ver los datos.'); return; }
-    if (d.error) throw new Error(d.error);
-    viajes = (d.viajes || []).map(limpiarFecha); gastos = (d.gastos || []).map(limpiarFecha);
-    guardarLocal(); render(); aviso('');
-  } catch (e) {
-    aviso('Sin conexión con Google Sheets: mostrando los datos guardados en este dispositivo.');
-  }
-}
-
 // Por si la hoja devuelve la fecha como fecha completa (2026-12-01T05:00:00Z) en vez de texto
 function limpiarFecha(r) {
   const f = String(r.fecha || '');
@@ -273,14 +306,37 @@ function limpiarFecha(r) {
   return r;
 }
 
-function cambio(op) {
+async function cargar() {
+  const local = leerJSON(K_DATOS, null);
+  if (local) { viajes = local.viajes || []; gastos = local.gastos || []; pagos = local.pagos || []; }
+  render();
+  if (!CONFIGURADO) { aviso('Modo prueba: los datos se guardan solo en este dispositivo.'); return; }
+
+  if (!(await subirPendientes())) return; // no bajar datos encima de cambios sin subir
+  try {
+    const r = await fetch(APPS_SCRIPT_URL + '?clave=' + encodeURIComponent(localStorage.getItem(K_CLAVE) || ''));
+    const d = await r.json();
+    if (d.error === 'clave') { if (pedirClave()) return cargar(); aviso('Necesitas la clave para ver los datos.'); return; }
+    if (d.error) throw new Error(d.error);
+    viajes = (d.viajes || []).map(limpiarFecha);
+    gastos = (d.gastos || []).map(limpiarFecha);
+    pagos = (d.pagos || []).map(limpiarFecha);
+    guardarLocal(); render(); aviso('');
+  } catch (e) {
+    aviso('Sin conexión con Google Sheets: mostrando los datos guardados en este dispositivo.');
+  }
+}
+
+function cambio(ops) {
   guardarLocal();
   render();
   if (!CONFIGURADO) return;
-  cola.push(op);
+  cola.push(...[].concat(ops));
   localStorage.setItem(K_COLA, JSON.stringify(cola));
   subirPendientes();
 }
+// Guarda el viaje con su estado actualizado (para que la hoja muestre Pendiente / Abono / Pagado)
+function opViaje(v) { v.estado = estadoDe(v); return { action: 'guardar', tipo: 'viajes', registro: v }; }
 
 // ---------- Viajes ----------
 const fv = $('formViaje');
@@ -289,34 +345,50 @@ fv.addEventListener('submit', e => {
   const f = new FormData(fv);
   const v = {
     id: editViaje || uid(), fecha: f.get('fecha'), destino: f.get('destino').trim(),
-    cliente: f.get('cliente').trim(), km: num(f.get('km')), valor: num(f.get('valor')), estado: f.get('estado'), notas: f.get('notas').trim()
+    cliente: f.get('cliente').trim(), valor: num(f.get('valor')), notas: f.get('notas').trim()
   };
+  const ops = [];
   const i = viajes.findIndex(x => x.id === v.id);
-  if (i >= 0) viajes[i] = v; else viajes.push(v);
-  cambio({ action: 'guardar', tipo: 'viajes', registro: v });
+  if (i >= 0) { v.estado = viajes[i].estado; viajes[i] = v; }
+  else {
+    viajes.push(v);
+    if (f.get('pagoInicial') === 'si' && v.valor > 0) {
+      const p = { id: uid(), grupo: uid(), fecha: v.fecha, viajeId: v.id, cliente: v.cliente, monto: v.valor, notas: 'Pagado al registrar el viaje' };
+      pagos.push(p);
+      ops.push({ action: 'guardar', tipo: 'pagos', registro: p });
+    }
+  }
+  ops.unshift(opViaje(v));
+  cambio(ops);
   limpiarViaje();
 });
 $('btnCancelarViaje').onclick = limpiarViaje;
 function limpiarViaje() {
   editViaje = null; fv.reset(); fv.fecha.value = hoy();
+  $('campoPagoInicial').hidden = false;
   $('tituloViaje').textContent = 'Registrar viaje'; $('btnGuardarViaje').textContent = 'Guardar viaje'; $('btnCancelarViaje').hidden = true;
 }
 function editarViaje(id) {
   const v = viajes.find(x => x.id === id); if (!v) return;
   editViaje = id;
-  ['fecha', 'destino', 'cliente', 'km', 'valor', 'estado', 'notas'].forEach(k => fv[k].value = v[k] || '');
+  ['fecha', 'destino', 'cliente', 'valor', 'notas'].forEach(k => fv[k].value = v[k] || '');
+  $('campoPagoInicial').hidden = true;
   $('tituloViaje').textContent = 'Editar viaje'; $('btnGuardarViaje').textContent = 'Guardar cambios'; $('btnCancelarViaje').hidden = false;
   irA('viajes'); fv.scrollIntoView({ behavior: 'smooth' });
 }
 function borrarViaje(id) {
-  if (!confirm('¿Borrar este viaje? Los gastos ligados quedarán como gastos generales.')) return;
+  const ps = pagos.filter(p => p.viajeId === id);
+  if (!confirm('¿Borrar este viaje?' + (ps.length ? ' También se borrarán sus ' + ps.length + ' pago(s).' : '') + ' Los gastos ligados quedarán como gastos generales.')) return;
   viajes = viajes.filter(x => x.id !== id);
-  cambio({ action: 'borrar', tipo: 'viajes', id });
+  pagos = pagos.filter(p => p.viajeId !== id);
+  cambio([{ action: 'borrar', tipo: 'viajes', id }].concat(ps.map(p => ({ action: 'borrar', tipo: 'pagos', id: p.id }))));
 }
-function alternarPago(id) {
+function cobrarViaje(id) {
   const v = viajes.find(x => x.id === id); if (!v) return;
-  v.estado = v.estado === 'Pagado' ? 'Pendiente' : 'Pagado';
-  cambio({ action: 'guardar', tipo: 'viajes', registro: v });
+  marcados = new Set([id]);
+  $('selClientePago').value = v.cliente || '';
+  irA('pagos');
+  renderFormPago(true);
 }
 $('filtroViajes').onclick = e => {
   const b = e.target.closest('.chip'); if (!b) return;
@@ -324,7 +396,99 @@ $('filtroViajes').onclick = e => {
   [...$('filtroViajes').children].forEach(c => c.classList.toggle('on', c === b));
   renderViajes();
 };
-function rutaDe(v) { return v.destino || 'Viaje'; }
+function nombreViaje(v) { return v.destino || 'Viaje'; }
+
+// ---------- Pagos ----------
+const fp = $('formPago');
+$('selClientePago').onchange = () => { marcados = new Set(); renderFormPago(true); };
+$('listaPendientes').onchange = e => {
+  if (e.target.type !== 'checkbox') return;
+  if (e.target.checked) marcados.add(e.target.value); else marcados.delete(e.target.value);
+  renderFormPago(true);
+};
+fp.addEventListener('submit', e => {
+  e.preventDefault();
+  const err = $('errorPago'); err.hidden = true;
+  const sel = viajes.filter(v => marcados.has(v.id)).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+  let monto = num(fp.monto.value);
+  const saldoTotal = sel.reduce((s, v) => s + saldoDe(v), 0);
+  if (!sel.length) { err.textContent = 'Marca al menos un viaje.'; err.hidden = false; return; }
+  if (monto <= 0) { err.textContent = 'Escribe el monto recibido.'; err.hidden = false; return; }
+  if (monto > saldoTotal + 0.5) { err.textContent = `El monto es mayor al saldo de los viajes marcados (${fmt(saldoTotal)}). Marca más viajes o corrige el monto.`; err.hidden = false; return; }
+
+  // Reparte el pago: primero cubre los viajes más antiguos
+  const grupo = uid(), fecha = fp.fecha.value, notas = fp.notas.value.trim();
+  const ops = [];
+  sel.forEach(v => {
+    const parte = Math.min(saldoDe(v), monto);
+    if (parte <= 0) return;
+    monto -= parte;
+    const p = { id: uid(), grupo, fecha, viajeId: v.id, cliente: v.cliente || '', monto: parte, notas };
+    pagos.push(p);
+    ops.push({ action: 'guardar', tipo: 'pagos', registro: p });
+    ops.push(opViaje(v));
+  });
+  cambio(ops);
+  marcados = new Set();
+  fp.reset(); fp.fecha.value = hoy();
+  renderFormPago(true);
+});
+function borrarPago(grupo) {
+  const ps = pagos.filter(p => (p.grupo || p.id) === grupo);
+  if (!confirm('¿Borrar este pago? Los viajes volverán a quedar por cobrar.')) return;
+  pagos = pagos.filter(p => (p.grupo || p.id) !== grupo);
+  const ops = ps.map(p => ({ action: 'borrar', tipo: 'pagos', id: p.id }));
+  [...new Set(ps.map(p => p.viajeId))].forEach(id => { const v = viajes.find(x => x.id === id); if (v) ops.push(opViaje(v)); });
+  cambio(ops);
+}
+
+function renderFormPago(actualizarMonto) {
+  // clientes con saldo pendiente
+  const conSaldo = viajes.filter(v => saldoDe(v) > 0);
+  const clientes = [...new Set(conSaldo.map(v => v.cliente || ''))].sort();
+  const sc = $('selClientePago'), actual = sc.value;
+  sc.innerHTML = '<option value="__todos">Todos los clientes</option>' +
+    clientes.map(c => `<option value="${esc(c)}">${c ? esc(c) : '(sin cliente)'}</option>`).join('');
+  sc.value = clientes.includes(actual) ? actual : '__todos';
+
+  const lista = conSaldo.filter(v => sc.value === '__todos' || (v.cliente || '') === sc.value).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+  [...marcados].forEach(id => { if (!lista.some(v => v.id === id)) marcados.delete(id); });
+  $('listaPendientes').innerHTML = lista.length ? lista.map(v => {
+    const e = estadoDe(v);
+    return `<label class="check ${marcados.has(v.id) ? 'on' : ''}">
+      <input type="checkbox" value="${v.id}" ${marcados.has(v.id) ? 'checked' : ''}>
+      <span class="info"><b>${esc(nombreViaje(v))}</b><br><span class="empty">${fechaBonita(v.fecha)}${v.cliente ? ' · ' + esc(v.cliente) : ''}${e === 'Abono' ? ' · ya abonó ' + fmt(pagadoDe(v)) : ''}</span></span>
+      <span class="r"><b>${fmt(saldoDe(v))}</b></span>
+    </label>`;
+  }).join('') : '<div class="empty">No hay viajes pendientes de pago. 🎉</div>';
+
+  const saldo = viajes.filter(v => marcados.has(v.id)).reduce((s, v) => s + saldoDe(v), 0);
+  $('saldoMarcado').textContent = fmt(saldo);
+  if (actualizarMonto) fp.monto.value = saldo ? saldo : '';
+  $('btnGuardarPago').disabled = !lista.length;
+}
+
+function renderPagos() {
+  const grupos = {};
+  pagos.forEach(p => { const g = p.grupo || p.id; (grupos[g] = grupos[g] || []).push(p); });
+  const lista = Object.entries(grupos).map(([g, ps]) => ({ g, ps, fecha: ps[0].fecha, total: ps.reduce((s, p) => s + num(p.monto), 0) }))
+    .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  $('listaPagos').innerHTML = lista.length ? lista.map(x => {
+    const nombres = x.ps.map(p => { const v = viajes.find(y => y.id === p.viajeId); return v ? esc(nombreViaje(v)) + ' (' + fechaBonita(v.fecha) + ')' : 'viaje borrado'; });
+    const cliente = x.ps[0].cliente;
+    return `<div class="item">
+      <div>
+        <div class="t">${fechaBonita(x.fecha)}${cliente ? ' · ' + esc(cliente) : ''}</div>
+        <div class="s">🛣️ ${nombres.join(', ')}</div>
+        ${x.ps[0].notas ? `<div class="s">${esc(x.ps[0].notas)}</div>` : ''}
+      </div>
+      <div class="r">
+        <div class="t pos">${fmt(x.total)}</div>
+        <div class="acts"><button type="button" class="btn del sm" onclick="borrarPago('${x.g}')">Borrar</button></div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty">Todavía no has registrado pagos.</div>';
+}
 
 // ---------- Gastos ----------
 const fg = $('formGasto');
@@ -364,36 +528,44 @@ function borrarGasto(id) {
 const porFecha = (a, b) => (b.fecha || '').localeCompare(a.fecha || '');
 
 function renderViajes() {
-  const lista = viajes.filter(v => filtroViaje === 'Todos' || v.estado === filtroViaje).sort(porFecha);
-  $('listaViajes').innerHTML = lista.length ? lista.map(v => `
+  const lista = viajes.filter(v => {
+    const e = estadoDe(v);
+    return filtroViaje === 'Todos' || (filtroViaje === 'Pagado' ? e === 'Pagado' : e !== 'Pagado');
+  }).sort(porFecha);
+  $('listaViajes').innerHTML = lista.length ? lista.map(v => {
+    const e = estadoDe(v);
+    const etiqueta = e === 'Abono' ? `Abonó ${fmt(pagadoDe(v))} · debe ${fmt(saldoDe(v))}` : e === 'Pendiente' ? 'Por cobrar' : 'Pagado';
+    return `
     <div class="item">
       <div>
-        <div class="t">${esc(rutaDe(v))}</div>
-        <div class="s">${fechaBonita(v.fecha)}${v.cliente ? ' · ' + esc(v.cliente) : ''}${v.km ? ' · ' + v.km + ' km' : ''}</div>
+        <div class="t">${esc(nombreViaje(v))}</div>
+        <div class="s">${fechaBonita(v.fecha)}${v.cliente ? ' · ' + esc(v.cliente) : ''}</div>
         ${v.notas ? `<div class="s">${esc(v.notas)}</div>` : ''}
       </div>
       <div class="r">
         <div class="t">${fmt(v.valor)}</div>
-        <button type="button" class="tag ${v.estado === 'Pagado' ? 'Pagado' : 'Pendiente'}" onclick="alternarPago('${v.id}')" title="Tocar para cambiar">${esc(v.estado)}</button>
+        <span class="tag ${e}">${etiqueta}</span>
         <div class="acts">
+          ${e !== 'Pagado' ? `<button type="button" class="btn sm" onclick="cobrarViaje('${v.id}')">💵 Registrar pago</button>` : ''}
           <button type="button" class="btn sec sm" onclick="editarViaje('${v.id}')">Editar</button>
           <button type="button" class="btn del sm" onclick="borrarViaje('${v.id}')">Borrar</button>
         </div>
       </div>
-    </div>`).join('') : '<div class="empty">No hay viajes todavía.</div>';
+    </div>`;
+  }).join('') : '<div class="empty">No hay viajes aquí.</div>';
 
   $('listaClientes').innerHTML = [...new Set(viajes.map(v => v.cliente).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
 }
 
 function renderGastos() {
-  const nombreViaje = id => { const v = viajes.find(x => x.id === id); return v ? rutaDe(v) + ' (' + fechaBonita(v.fecha) + ')' : ''; };
+  const nombreDe = id => { const v = viajes.find(x => x.id === id); return v ? nombreViaje(v) + ' (' + fechaBonita(v.fecha) + ')' : ''; };
   const lista = gastos.slice().sort(porFecha);
   $('listaGastos').innerHTML = lista.length ? lista.map(g => `
     <div class="item">
       <div>
         <div class="t">${esc(g.categoria)}</div>
         <div class="s">${fechaBonita(g.fecha)}${g.descripcion ? ' · ' + esc(g.descripcion) : ''}</div>
-        ${nombreViaje(g.viajeId) ? `<div class="s">🛣️ ${esc(nombreViaje(g.viajeId))}</div>` : ''}
+        ${nombreDe(g.viajeId) ? `<div class="s">🛣️ ${esc(nombreDe(g.viajeId))}</div>` : ''}
       </div>
       <div class="r">
         <div class="t neg">${fmt(g.monto)}</div>
@@ -406,7 +578,7 @@ function renderGastos() {
 
   const sel = $('selViaje'), actual = sel.value;
   sel.innerHTML = '<option value="">General (no es de un viaje)</option>' +
-    viajes.slice().sort(porFecha).slice(0, 60).map(v => `<option value="${v.id}">${fechaBonita(v.fecha)} · ${esc(rutaDe(v))}</option>`).join('');
+    viajes.slice().sort(porFecha).slice(0, 60).map(v => `<option value="${v.id}">${fechaBonita(v.fecha)} · ${esc(nombreViaje(v))}</option>`).join('');
   sel.value = actual;
 }
 
@@ -416,32 +588,40 @@ function enRango(f) {
 }
 
 function renderResumen() {
-  const V = viajes.filter(v => enRango(v.fecha)), G = gastos.filter(g => enRango(g.fecha));
-  const ingresos = V.reduce((s, v) => s + num(v.valor), 0);
+  const V = viajes.filter(v => enRango(v.fecha)), G = gastos.filter(g => enRango(g.fecha)), P = pagos.filter(p => enRango(p.fecha));
+  const facturado = V.reduce((s, v) => s + num(v.valor), 0);
   const gastosT = G.reduce((s, g) => s + num(g.monto), 0);
-  const utilidad = ingresos - gastosT;
-  const km = V.reduce((s, v) => s + num(v.km), 0);
-  const porCobrar = V.filter(v => v.estado === 'Pendiente').reduce((s, v) => s + num(v.valor), 0);
-  const margen = ingresos ? Math.round(utilidad / ingresos * 100) : 0;
+  const cobrado = P.reduce((s, p) => s + num(p.monto), 0);
+  const utilidad = facturado - gastosT;
+  const porCobrar = V.reduce((s, v) => s + saldoDe(v), 0);
+  const margen = facturado ? Math.round(utilidad / facturado * 100) : 0;
 
   $('stats').innerHTML = `
-    <div class="stat big"><div class="k">UTILIDAD (ingresos − gastos)</div><div class="v ${utilidad < 0 ? 'neg' : ''}">${fmt(utilidad)}</div></div>
-    <div class="stat"><div class="k">Ingresos</div><div class="v pos">${fmt(ingresos)}</div></div>
+    <div class="stat big"><div class="k">UTILIDAD (viajes − gastos)</div><div class="v ${utilidad < 0 ? 'neg' : ''}">${fmt(utilidad)}</div></div>
+    <div class="stat"><div class="k">Valor de los viajes</div><div class="v pos">${fmt(facturado)}</div></div>
     <div class="stat"><div class="k">Gastos</div><div class="v neg">${fmt(gastosT)}</div></div>
     <div class="stat"><div class="k">Margen</div><div class="v">${margen}%</div></div>
-    <div class="stat"><div class="k">Viajes</div><div class="v">${V.length}</div></div>
-    <div class="stat"><div class="k">Por cobrar</div><div class="v" style="color:var(--warn)">${fmt(porCobrar)}</div></div>
-    <div class="stat"><div class="k">Kilómetros</div><div class="v">${km.toLocaleString('es-CO')}</div></div>
-    <div class="stat"><div class="k">Gasto por km</div><div class="v">${km ? fmt(gastosT / km) : '—'}</div></div>
-    <div class="stat"><div class="k">Utilidad por km</div><div class="v">${km ? fmt(utilidad / km) : '—'}</div></div>`;
+    <div class="stat"><div class="k">Plata recibida (pagos)</div><div class="v pos">${fmt(cobrado)}</div></div>
+    <div class="stat"><div class="k">Por cobrar</div><div class="v warn">${fmt(porCobrar)}</div></div>
+    <div class="stat"><div class="k">Viajes</div><div class="v">${V.length}</div></div>`;
+
+  // Por cobrar por cliente (todos los viajes, sin importar el periodo)
+  const deudas = {};
+  viajes.forEach(v => { const s = saldoDe(v); if (s > 0) { const c = v.cliente || '(sin cliente)'; (deudas[c] = deudas[c] || { n: 0, s: 0 }); deudas[c].n++; deudas[c].s += s; } });
+  const dl = Object.entries(deudas).sort((a, b) => b[1].s - a[1].s);
+  $('tablaCobrar').innerHTML = dl.length ? '<tr><th>Cliente</th><th>Viajes</th><th>Debe</th></tr>' +
+    dl.map(([c, x]) => `<tr><td>${esc(c)}</td><td>${x.n}</td><td class="warn"><b>${fmt(x.s)}</b></td></tr>`).join('')
+    : '<tr><td class="empty">Nadie te debe. 🎉</td></tr>';
 
   // Por mes
   const meses = {};
-  V.forEach(v => { const m = (v.fecha || '').slice(0, 7); (meses[m] = meses[m] || { i: 0, g: 0, n: 0 }).i += num(v.valor); meses[m].n++; });
-  G.forEach(g => { const m = (g.fecha || '').slice(0, 7); (meses[m] = meses[m] || { i: 0, g: 0, n: 0 }).g += num(g.monto); });
+  const mes = m => (meses[m] = meses[m] || { i: 0, g: 0, c: 0, n: 0 });
+  V.forEach(v => { const m = mes((v.fecha || '').slice(0, 7)); m.i += num(v.valor); m.n++; });
+  G.forEach(g => { mes((g.fecha || '').slice(0, 7)).g += num(g.monto); });
+  P.forEach(p => { mes((p.fecha || '').slice(0, 7)).c += num(p.monto); });
   const claves = Object.keys(meses).filter(Boolean).sort().reverse();
-  $('tablaMes').innerHTML = claves.length ? '<tr><th>Mes</th><th>Viajes</th><th>Ingresos</th><th>Gastos</th><th>Utilidad</th></tr>' +
-    claves.map(m => { const x = meses[m], u = x.i - x.g; return `<tr><td>${mesBonito(m)}</td><td>${x.n}</td><td>${fmt(x.i)}</td><td>${fmt(x.g)}</td><td class="${u < 0 ? 'neg' : 'pos'}"><b>${fmt(u)}</b></td></tr>`; }).join('')
+  $('tablaMes').innerHTML = claves.length ? '<tr><th>Mes</th><th>Viajes</th><th>Valor viajes</th><th>Recibido</th><th>Gastos</th><th>Utilidad</th></tr>' +
+    claves.map(m => { const x = meses[m], u = x.i - x.g; return `<tr><td>${mesBonito(m)}</td><td>${x.n}</td><td>${fmt(x.i)}</td><td>${fmt(x.c)}</td><td>${fmt(x.g)}</td><td class="${u < 0 ? 'neg' : 'pos'}"><b>${fmt(u)}</b></td></tr>`; }).join('')
     : '<tr><td class="empty">Sin datos en este periodo.</td></tr>';
 
   // Por categoría
@@ -460,12 +640,12 @@ function renderResumen() {
   const generales = G.filter(g => !g.viajeId || !viajes.some(v => v.id === g.viajeId)).reduce((s, g) => s + num(g.monto), 0);
   const filas = V.slice().sort(porFecha);
   $('tablaViaje').innerHTML = filas.length ? '<tr><th>Viaje</th><th>Valor</th><th>Gastos</th><th>Utilidad</th></tr>' +
-    filas.map(v => { const gg = gastosDe[v.id] || 0, u = num(v.valor) - gg; return `<tr><td>${fechaBonita(v.fecha)}<br><span class="empty">${esc(rutaDe(v))}</span></td><td>${fmt(v.valor)}</td><td>${fmt(gg)}</td><td class="${u < 0 ? 'neg' : 'pos'}"><b>${fmt(u)}</b></td></tr>`; }).join('') +
+    filas.map(v => { const gg = gastosDe[v.id] || 0, u = num(v.valor) - gg; return `<tr><td>${fechaBonita(v.fecha)}<br><span class="empty">${esc(nombreViaje(v))}</span></td><td>${fmt(v.valor)}</td><td>${fmt(gg)}</td><td class="${u < 0 ? 'neg' : 'pos'}"><b>${fmt(u)}</b></td></tr>`; }).join('') +
     `<tr><td>Gastos generales<br><span class="empty">no ligados a un viaje</span></td><td></td><td>${fmt(generales)}</td><td class="neg"><b>${fmt(-generales)}</b></td></tr>`
     : '<tr><td class="empty">Sin viajes en este periodo.</td></tr>';
 }
 
-function render() { renderViajes(); renderGastos(); renderResumen(); }
+function render() { renderViajes(); renderFormPago(false); renderPagos(); renderGastos(); renderResumen(); }
 
 // ---------- Rangos de fecha ----------
 function fijarRango(r) {
@@ -492,7 +672,7 @@ document.querySelector('nav').onclick = e => { const b = e.target.closest('butto
 $('btnActualizar').onclick = cargar;
 
 // ---------- Inicio ----------
-limpiarViaje(); limpiarGasto();
+limpiarViaje(); limpiarGasto(); fp.fecha.value = hoy();
 cargar();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
